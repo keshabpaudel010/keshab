@@ -6,8 +6,33 @@
 <title>Keshab</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; color: #f0f0f0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; background: linear-gradient(-45deg, #1e1b4b, #581c87, #831843, #164e63, #1e1b4b); background-size: 400% 400%; animation: gradientShift 15s ease infinite; overflow-x: hidden; }
-  @keyframes gradientShift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+  body {
+    font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+    color: #f0f0f0;
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px 16px;
+    overflow-x: hidden;
+
+    /* ══════════════════════════════════════════════════════════════
+       CUSTOM THEME BACKGROUND
+       ══════════════════════════════════════════════════════════════
+       Replace the URL below with your own image.
+       Examples:
+         url('https://i.imgur.com/abc.jpg')
+         url('bg.jpg')             ← if you put the file next to HTML
+         url('./images/theme.png')
+       
+       The first layer is a dark overlay for text readability.
+       Change 0.55 → 0.30 for brighter image, 0.70 for darker.
+       The 3rd layer is a gradient fallback if the image fails.
+    */
+    background:
+      linear-gradient(rgba(10, 10, 30, 0.55), rgba(10, 10, 30, 0.55)),
+      url('https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1920&q=80') center center / cover no-repeat fixed,
+      linear-gradient(-45deg, #1e1b4b, #581c87, #831843, #164e63, #1e1b4b);
+  }
+
   .wrap { width: 100%; max-width: 400px; animation: popIn 0.6s cubic-bezier(0.34,1.56,0.64,1); }
   @keyframes popIn { 0% { opacity: 0; transform: scale(0.85) translateY(20px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
   #loginScreen { background: rgba(255,255,255,0.06); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.12); border-radius: 20px; padding: 32px 24px; box-shadow: 0 8px 40px rgba(0,0,0,0.4); }
@@ -57,7 +82,7 @@
   @keyframes shakeText { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
   .empty-msg { text-align: center; color: #aaa; font-size: 14px; margin-top: 40px; }
   .spinner { text-align: center; color: #aaa; font-size: 14px; animation: pulse 1.2s ease-in-out infinite; }
-  #historyPanel { max-height: 300px; overflow-y: auto; margin-bottom: 16px; background: #1a1a1a; border-radius: 8px; padding: 10px; }
+  #historyPanel { max-height: 300px; overflow-y: auto; margin-bottom: 16px; background: rgba(26,26,26,0.85); border-radius: 8px; padding: 10px; backdrop-filter: blur(8px); }
   .history-loading { color: #aaa; text-align: center; padding: 12px; }
   .history-empty { color: #888; text-align: center; padding: 12px; }
   .history-error { color: #f87171; text-align: center; padding: 12px; }
@@ -76,7 +101,7 @@
 
 <div class="wrap">
   <div id="loginScreen">
-    <div class="version"><span class="version-badge">v2.2</span></div>
+    <div class="version"><span class="version-badge">v2.0</span></div>
     
     <input type="email" id="emailInput" placeholder="Email (e.g. name@gmail.com)" autocomplete="off">
     
@@ -357,10 +382,7 @@ function doSignUp() {
   btn.textContent = "...";
   err.textContent = "Checking code...";
 
-  // 1. Force sign out first to ensure "auth == null" is true for the rule
   auth.signOut().then(() => {
-    
-    // 2. Try to write the code to the database to check if it's valid
     db.ref("verifyCode/" + inviteCode).set(true)
       .then(() => {
         err.textContent = "Creating account...";
@@ -398,7 +420,7 @@ function loadDevices() {
   listEl.innerHTML = '<div class="spinner">Loading...</div>';
   db.ref("rooms/" + ROOM).on("value", snap => {
     Object.keys(ringStatusListeners).forEach(id => {
-      db.ref("ringStatus/" + ROOM + "/" + id).off("value", ringStatusListeners[id]);
+      db.ref("rooms/" + ROOM + "/" + id + "/ringStatus").off("value", ringStatusListeners[id]);
       delete ringStatusListeners[id];
     });
     listEl.innerHTML = "";
@@ -410,7 +432,8 @@ function loadDevices() {
     snap.forEach(child => {
       const deviceId = child.key;
       let name = child.child("name").val() || "Unknown";
-      const oneSignalId = child.child("oneSignalId").val();
+      const oneSignalId = child.child("oneSignalId").val()
+                       || child.child("_config").child("oneSignalId").val();
       if (!oneSignalId) return;
       count++;
       const card = document.createElement("div");
@@ -484,8 +507,11 @@ function startCooldown(deviceId, ringBtn) {
   }, 1000);
 }
 
+// ══════════════════════════════════════════════════════════════════
+// FIX: reads from rooms/12345/{deviceId}/ringStatus (app writes here)
+// ══════════════════════════════════════════════════════════════════
 function listenRingStatus(deviceId) {
-  const listener = db.ref("ringStatus/" + ROOM + "/" + deviceId).on("value", snap => {
+  const listener = db.ref("rooms/" + ROOM + "/" + deviceId + "/ringStatus").on("value", snap => {
     const status = snap.val();
     const ringBtn = document.getElementById("ring-" + deviceId);
     const stopBtn = document.getElementById("stop-" + deviceId);
