@@ -2,47 +2,52 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Keshab</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
+
   body {
     font-family: -apple-system, Segoe UI, Roboto, sans-serif;
     color: #f0f0f0;
     min-height: 100vh;
+    min-height: 100dvh;
     display: flex; align-items: center; justify-content: center;
     padding: 24px 16px;
     overflow-x: hidden;
-
-    /* ══════════════════════════════════════════════════════════════
-       CUSTOM THEME BACKGROUND
-       ══════════════════════════════════════════════════════════════
-       Replace the URL below with your own image.
-       Examples:
-         url('https://i.imgur.com/abc.jpg')
-         url('bg.jpg')             ← if you put the file next to HTML
-         url('./images/theme.png')
-       
-       The first layer is a dark overlay for text readability.
-       Change 0.55 → 0.30 for brighter image, 0.70 for darker.
-       The 3rd layer is a gradient fallback if the image fails.
-    */
-    background:
-      linear-gradient(rgba(10, 10, 30, 0.55), rgba(10, 10, 30, 0.55)),
-      url('https://images.unsplash.com/photo-1519681393784-d120267933ba?w=1920&q=80') center center / cover no-repeat fixed,
-      linear-gradient(-45deg, #1e1b4b, #581c87, #831843, #164e63, #1e1b4b);
+    background: #070312;
+    position: relative;
   }
 
-  .wrap { width: 100%; max-width: 400px; animation: popIn 0.6s cubic-bezier(0.34,1.56,0.64,1); }
+  /* ══════════════════════════════════════════════════════════
+     THEME BACKGROUND — uses your uploaded PNG filename
+     Works on any phone/desktop resolution (cover = no distortion).
+     ══════════════════════════════════════════════════════════ */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      linear-gradient(rgba(8, 4, 24, 0.35), rgba(8, 4, 24, 0.35)),
+      url('file_00000000ee4482108aede496e3153b8a.png') center center / cover no-repeat,
+      linear-gradient(-45deg, #1e1b4b, #581c87, #831843, #164e63, #1e1b4b);
+  }
+  @media (max-aspect-ratio: 3/4) {
+    body::before { background-position: center 35%; }
+  }
+
+  .wrap { width: 100%; max-width: 400px; position: relative; z-index: 1; animation: popIn 0.6s cubic-bezier(0.34,1.56,0.64,1); }
   @keyframes popIn { 0% { opacity: 0; transform: scale(0.85) translateY(20px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
-  #loginScreen { background: rgba(255,255,255,0.06); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.12); border-radius: 20px; padding: 32px 24px; box-shadow: 0 8px 40px rgba(0,0,0,0.4); }
+  #loginScreen { background: rgba(20,8,40,0.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.14); border-radius: 20px; padding: 32px 24px; box-shadow: 0 8px 40px rgba(0,0,0,0.55); }
   .version { text-align: center; margin-bottom: 22px; }
   .version-badge { display: inline-block; background: linear-gradient(135deg, #2dd4bf, #22d3ee); color: #0f0f0f; padding: 4px 12px; border-radius: 20px; font-weight: 700; font-size: 10px; letter-spacing: 0.5px; box-shadow: 0 2px 12px rgba(34,211,238,0.4); animation: fadeGlow 3s ease-in-out infinite; }
   @keyframes fadeGlow { 0%,100% { opacity: 0.7; } 50% { opacity: 1; } }
-  
-  input[type=email], input[type=password], input[type=text] { width: 100%; padding: 14px 16px; font-size: 16px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; color: #f0f0f0; outline: none; margin-bottom: 12px; transition: all 0.3s ease; }
+
+  input[type=email], input[type=password], input[type=text] { width: 100%; padding: 14px 16px; font-size: 16px; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.18); border-radius: 10px; color: #f0f0f0; outline: none; margin-bottom: 12px; transition: all 0.3s ease; }
   input:focus { border-color: #22d3ee; box-shadow: 0 0 15px rgba(34,211,238,0.45); transform: scale(1.02); }
-  
+
   .pass-wrapper { position: relative; width: 100%; margin-bottom: 12px; }
   .pass-wrapper input { margin-bottom: 0; padding-right: 45px; }
   .eye-icon { position: absolute; right: 15px; top: 14px; font-size: 20px; cursor: pointer; user-select: none; opacity: 0.7; transition: 0.2s; }
@@ -55,7 +60,7 @@
   .err-msg { color: #f87171; font-size: 13px; text-align: center; margin-top: 10px; min-height: 18px; }
   .err-msg.shake { animation: shake 0.4s; }
   @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
-  .device-card { background: rgba(255,255,255,0.06); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 16px; margin-bottom: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.3); animation: slideIn 0.5s ease backwards; }
+  .device-card { background: rgba(20,8,40,0.55); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.14); border-radius: 14px; padding: 16px; margin-bottom: 12px; box-shadow: 0 6px 24px rgba(0,0,0,0.45); animation: slideIn 0.5s ease backwards; }
   @keyframes slideIn { 0% { opacity: 0; transform: translateX(-16px); } 100% { opacity: 1; transform: translateX(0); } }
   .device-name { font-size: 15px; font-weight: 600; margin-bottom: 12px; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
   .device-btns { display: flex; gap: 8px; }
@@ -71,7 +76,7 @@
   @keyframes breatheRed { 0%,100% { box-shadow: 0 0 10px rgba(220,38,38,0.4); } 50% { box-shadow: 0 0 20px rgba(220,38,38,0.75); } }
   .stop-btn:disabled { opacity: 0.4; }
   .stop-btn:active:not(:disabled) { transform: scale(0.94); }
-  .device-status { font-size: 12px; margin-top: 8px; min-height: 16px; color: #999; }
+  .device-status { font-size: 12px; margin-top: 8px; min-height: 16px; color: #ccc; }
   .device-status.sending { color: #facc15; animation: pulse 1s ease-in-out infinite; }
   .device-status.ringing { color: #facc15; animation: ringPulse 0.6s ease-in-out infinite; }
   .device-status.stopped { color: #4ade80; animation: popText 0.4s ease; }
@@ -80,13 +85,13 @@
   @keyframes ringPulse { 0%,100% { opacity: 0.7; transform: scale(1); } 50% { opacity: 1; transform: scale(1.06); } }
   @keyframes popText { 0% { opacity: 0; transform: scale(0.8); } 100% { opacity: 1; transform: scale(1); } }
   @keyframes shakeText { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
-  .empty-msg { text-align: center; color: #aaa; font-size: 14px; margin-top: 40px; }
-  .spinner { text-align: center; color: #aaa; font-size: 14px; animation: pulse 1.2s ease-in-out infinite; }
-  #historyPanel { max-height: 300px; overflow-y: auto; margin-bottom: 16px; background: rgba(26,26,26,0.85); border-radius: 8px; padding: 10px; backdrop-filter: blur(8px); }
+  .empty-msg { text-align: center; color: #ddd; font-size: 14px; margin-top: 40px; text-shadow: 0 1px 3px rgba(0,0,0,0.8); }
+  .spinner { text-align: center; color: #ddd; font-size: 14px; animation: pulse 1.2s ease-in-out infinite; }
+  #historyPanel { max-height: 300px; overflow-y: auto; margin-bottom: 16px; background: rgba(20,8,40,0.7); border-radius: 8px; padding: 10px; backdrop-filter: blur(8px); }
   .history-loading { color: #aaa; text-align: center; padding: 12px; }
   .history-empty { color: #888; text-align: center; padding: 12px; }
   .history-error { color: #f87171; text-align: center; padding: 12px; }
-  .history-card { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; font-size: 13px; }
+  .history-card { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; font-size: 13px; }
   .history-card:last-child { margin-bottom: 0; }
   .history-line { padding: 2px 0; }
   .history-line-click { color: #fff; font-weight: 600; }
@@ -102,10 +107,10 @@
 <div class="wrap">
   <div id="loginScreen">
     <div class="version"><span class="version-badge">v2.0</span></div>
-    
+
     <input type="email" id="emailInput" placeholder="Email (e.g. name@gmail.com)" autocomplete="off">
-    
-    <div class="pass-wrapper">
+
+    <div class="pass-wrapper" id="passWrapper">
       <input type="password" id="passInput" placeholder="Password" autocomplete="off">
       <span class="eye-icon" id="eyeIcon" onclick="togglePassword()">👁️</span>
     </div>
@@ -113,9 +118,10 @@
     <div id="inviteWrapper" style="display: none;">
       <input type="text" id="inviteCodeInput" placeholder="Secret Invite Code" autocomplete="off">
     </div>
-    
+
     <button class="btn" id="submitBtn" onclick="doLogin()">Login</button>
     <div class="toggle-link" id="toggleAuth" onclick="toggleAuthMode()">Need an account? Sign Up</div>
+    <div class="toggle-link" id="forgotLink" onclick="toggleForgotMode()" style="margin-top:6px;font-size:13px;">Forgot password?</div>
     <div class="err-msg" id="errMsg"></div>
   </div>
 
@@ -139,6 +145,9 @@ const FIREBASE_API_KEY = "AIzaSyBSAknGfbpQ6zFjA3LlY6m_kPfINIFCyX4";
 const FIREBASE_APP_ID = "1:213285785887:web:9dda7e5f8fc475e4eea02a";
 const ROOM = "12345";
 
+// UI-only admin check — set false if you don't want it
+const REQUIRE_ADMIN = true;
+
 firebase.initializeApp({
   apiKey: FIREBASE_API_KEY,
   databaseURL: "https://phonefinder-cc9d2-default-rtdb.asia-southeast1.firebasedatabase.app",
@@ -155,7 +164,7 @@ let currentUserName = null;
 let siteActive = true;
 let siteToggleTimer = null;
 const SITE_TOGGLE_HOLD_MS = 3000;
-let isLoginMode = true;
+let authMode = "login"; // login | signup | forgot
 
 function togglePassword() {
   const passInput = document.getElementById("passInput");
@@ -170,32 +179,51 @@ function togglePassword() {
 }
 
 document.getElementById("emailInput").addEventListener("blur", function() {
-    let val = this.value.trim();
-    if (val && !val.includes("@")) {
-        this.value = val + "@gmail.com";
-    }
+  let val = this.value.trim();
+  if (val && !val.includes("@")) this.value = val + "@gmail.com";
 });
 
+function setAuthMode(mode) {
+  authMode = mode;
+  const inviteWrapper = document.getElementById("inviteWrapper");
+  const passWrapper = document.getElementById("passWrapper");
+  const submitBtn = document.getElementById("submitBtn");
+  const toggleText = document.getElementById("toggleAuth");
+  const forgotLink = document.getElementById("forgotLink");
+  const err = document.getElementById("errMsg");
+
+  err.textContent = "";
+  err.style.color = "";
+
+  if (mode === "login") {
+    inviteWrapper.style.display = "none";
+    passWrapper.style.display = "block";
+    forgotLink.style.display = "block";
+    submitBtn.textContent = "Login";
+    submitBtn.onclick = doLogin;
+    toggleText.textContent = "Need an account? Sign Up";
+  } else if (mode === "signup") {
+    inviteWrapper.style.display = "block";
+    passWrapper.style.display = "block";
+    forgotLink.style.display = "none";
+    submitBtn.textContent = "Create Account";
+    submitBtn.onclick = doSignUp;
+    toggleText.textContent = "Already have an account? Login";
+  } else {
+    inviteWrapper.style.display = "none";
+    passWrapper.style.display = "none";
+    forgotLink.style.display = "none";
+    submitBtn.textContent = "Send Reset Email";
+    submitBtn.onclick = doForgot;
+    toggleText.textContent = "Back to Login";
+  }
+}
+
 function toggleAuthMode() {
-    isLoginMode = !isLoginMode;
-    const inviteWrapper = document.getElementById("inviteWrapper");
-    const submitBtn = document.getElementById("submitBtn");
-    const toggleText = document.getElementById("toggleAuth");
-    const err = document.getElementById("errMsg");
-    
-    err.textContent = "";
-    
-    if (isLoginMode) {
-        inviteWrapper.style.display = "none";
-        submitBtn.textContent = "Login";
-        submitBtn.onclick = doLogin;
-        toggleText.textContent = "Need an account? Sign Up";
-    } else {
-        inviteWrapper.style.display = "block";
-        submitBtn.textContent = "Create Account";
-        submitBtn.onclick = doSignUp;
-        toggleText.textContent = "Already have an account? Login";
-    }
+  setAuthMode(authMode === "login" ? "signup" : "login");
+}
+function toggleForgotMode() {
+  setAuthMode(authMode === "forgot" ? "login" : "forgot");
 }
 
 function listenSiteStatus() {
@@ -236,14 +264,12 @@ function startSiteToggleHold(ev) {
     if (el) resetSiteToggleVisual(el);
   }, SITE_TOGGLE_HOLD_MS);
 }
-
 function resetSiteToggleVisual(el) { el.style.background = "transparent"; }
 function cancelSiteToggleHold(ev) {
   clearTimeout(siteToggleTimer);
   siteToggleTimer = null;
   if (ev && ev.currentTarget) resetSiteToggleVisual(ev.currentTarget);
 }
-
 function toggleSiteStatus() {
   db.ref("siteStatus/active").get().then(snap => {
     const current = snap.val() === true;
@@ -265,7 +291,6 @@ function getAudioCtx() {
   if (audioCtx.state === "suspended") audioCtx.resume();
   return audioCtx;
 }
-
 function playTone(freq, duration, type, volume) {
   try {
     const ctx = getAudioCtx();
@@ -281,7 +306,6 @@ function playTone(freq, duration, type, volume) {
     osc.stop(ctx.currentTime + duration);
   } catch (e) {}
 }
-
 function soundClick() { playTone(350, 0.07, "sine", 0.18); }
 function soundRing() { playTone(460, 0.08, "triangle", 0.22); }
 function soundStop() { playTone(220, 0.09, "triangle", 0.22); }
@@ -299,7 +323,6 @@ function setCookie(name, value, days) {
   d.setTime(d.getTime() + days * 24 * 60 * 60 * 1000);
   document.cookie = name + "=" + encodeURIComponent(value) + ";expires=" + d.toUTCString() + ";path=/";
 }
-
 function getCookie(name) {
   for (let c of document.cookie.split(";")) {
     c = c.trim();
@@ -314,47 +337,64 @@ window.onload = function() {
   if (savedEmail && savedPass) {
     document.getElementById("emailInput").value = savedEmail;
     document.getElementById("passInput").value = savedPass;
-    // Auto-login removed as requested
   }
+  setAuthMode("login");
 };
 
-document.getElementById("passInput").addEventListener("keydown", e => { 
-    if (e.key === "Enter") document.getElementById("submitBtn").click(); 
+document.getElementById("passInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") document.getElementById("submitBtn").click();
+});
+document.getElementById("emailInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") document.getElementById("submitBtn").click();
+});
+document.getElementById("inviteCodeInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") document.getElementById("submitBtn").click();
 });
 
-// ==========================================
-// LOGIN FUNCTION
-// ==========================================
+// ══════════════════════════════════════════════════════════════
+// LOGIN
+// ══════════════════════════════════════════════════════════════
 function doLogin() {
   const email = document.getElementById("emailInput").value.trim();
   const pass = document.getElementById("passInput").value.trim();
   if (!email || !pass) { alert("Please enter email and password"); return; }
-  
+
   soundClick();
   const btn = document.getElementById("submitBtn");
   const err = document.getElementById("errMsg");
   btn.disabled = true;
   btn.textContent = "...";
   err.textContent = "";
+  err.style.color = "";
 
   auth.signInWithEmailAndPassword(email, pass)
-    .then(() => {
-      currentUserName = email.split('@')[0];
-      setCookie("pf_email", email, 30);
-      setCookie("pf_pass", pass, 30);
+    .then(cred => {
+      const uid = cred.user.uid;
+      return db.ref("admins/" + uid).get().then(adminSnap => {
+        if (REQUIRE_ADMIN && adminSnap.val() !== true) {
+          return auth.signOut().then(() => { throw new Error("NOT_ADMIN"); });
+        }
+        currentUserName = email.split('@')[0];
+        setCookie("pf_email", email, 30);
+        setCookie("pf_pass", pass, 30);
 
-      return db.ref("privateConfig").get().then(cfg => {
-        osAppId = cfg.child("oneSignalAppId").val();
-        osKey = cfg.child("oneSignalKey").val();
-        document.getElementById("loginScreen").style.display = "none";
-        document.getElementById("deviceScreen").style.display = "block";
-        loadDevices();
-        listenSiteStatus();
+        return db.ref("privateConfig").get().then(cfg => {
+          osAppId = cfg.child("oneSignalAppId").val();
+          osKey = cfg.child("oneSignalKey").val();
+          document.getElementById("loginScreen").style.display = "none";
+          document.getElementById("deviceScreen").style.display = "block";
+          loadDevices();
+          listenSiteStatus();
+        });
       });
     })
     .catch(error => {
       console.error("Login error:", error);
-      err.textContent = "Incorrect email or password.";
+      if (error.message === "NOT_ADMIN") {
+        err.textContent = "This account is not an admin account.";
+      } else {
+        err.textContent = "Incorrect email or password.";
+      }
       shakeElement(err);
       soundError();
       btn.disabled = false;
@@ -362,17 +402,19 @@ function doLogin() {
     });
 }
 
-// ==========================================
-// SIGN UP FUNCTION (SMART INVITE CODE)
-// ==========================================
+// ══════════════════════════════════════════════════════════════
+// SIGNUP — verification code enforced by server rules
+// Rule: verifyCode/$code writable only if inviteCodes/$code exists
+// Multi-use: same code works unlimited times
+// ══════════════════════════════════════════════════════════════
 function doSignUp() {
   const email = document.getElementById("emailInput").value.trim();
   const pass = document.getElementById("passInput").value.trim();
   const inviteCode = document.getElementById("inviteCodeInput").value.trim();
-  
-  if (!email || !pass || !inviteCode) { 
-    alert("Please enter email, password, and invite code"); 
-    return; 
+
+  if (!email || !pass || !inviteCode) {
+    alert("Please enter email, password, and verification code");
+    return;
   }
 
   soundClick();
@@ -380,8 +422,10 @@ function doSignUp() {
   const err = document.getElementById("errMsg");
   btn.disabled = true;
   btn.textContent = "...";
+  err.style.color = "";
   err.textContent = "Checking code...";
 
+  // Sign out first so verifyCode write happens without auth
   auth.signOut().then(() => {
     db.ref("verifyCode/" + inviteCode).set(true)
       .then(() => {
@@ -391,19 +435,21 @@ function doSignUp() {
             alert("Account created successfully! You can now log in.");
             err.textContent = "";
             btn.disabled = false;
-            toggleAuthMode(); 
+            setAuthMode("login");
           })
           .catch(error => {
             console.error("Signup error:", error);
             err.textContent = error.message;
+            err.style.color = "#f87171";
             shakeElement(err);
             soundError();
             btn.disabled = false;
             btn.textContent = "Create Account";
           });
       })
-      .catch(error => {
-        err.textContent = "Invalid Invite Code. Please ask the owner to give you one!";
+      .catch(() => {
+        err.textContent = "Invalid verification code. Ask the owner for a valid one.";
+        err.style.color = "#f87171";
         shakeElement(err);
         soundError();
         btn.disabled = false;
@@ -412,9 +458,42 @@ function doSignUp() {
   });
 }
 
-// ==========================================
-// REST OF THE DEVICE LOGIC
-// ==========================================
+// ══════════════════════════════════════════════════════════════
+// FORGOT PASSWORD — Firebase sends reset email server-side
+// ══════════════════════════════════════════════════════════════
+function doForgot() {
+  const email = document.getElementById("emailInput").value.trim();
+  if (!email) { alert("Please enter your email address"); return; }
+
+  soundClick();
+  const btn = document.getElementById("submitBtn");
+  const err = document.getElementById("errMsg");
+  btn.disabled = true;
+  btn.textContent = "...";
+  err.textContent = "";
+  err.style.color = "";
+
+  auth.sendPasswordResetEmail(email)
+    .then(() => {
+      err.style.color = "#4ade80";
+      err.textContent = "Reset email sent. Check inbox and spam.";
+      btn.disabled = false;
+      btn.textContent = "Send Reset Email";
+    })
+    .catch(error => {
+      console.error("Reset error:", error);
+      err.style.color = "#f87171";
+      err.textContent = error.message || "Failed to send reset email.";
+      shakeElement(err);
+      soundError();
+      btn.disabled = false;
+      btn.textContent = "Send Reset Email";
+    });
+}
+
+// ══════════════════════════════════════════════════════════════
+// DEVICE LIST
+// ══════════════════════════════════════════════════════════════
 function loadDevices() {
   const listEl = document.getElementById("deviceList");
   listEl.innerHTML = '<div class="spinner">Loading...</div>';
@@ -461,7 +540,6 @@ function getT(deviceId) {
   if (!timers[deviceId]) timers[deviceId] = {};
   return timers[deviceId];
 }
-
 function clearOffline(deviceId) {
   const t = getT(deviceId);
   if (t.offline) { clearTimeout(t.offline); t.offline = null; }
@@ -474,7 +552,9 @@ function clearPendingClear(deviceId) {
   const t = getT(deviceId);
   if (t.clear) { clearTimeout(t.clear); t.clear = null; }
 }
-function clearAllTimers(deviceId) { clearOffline(deviceId); clearCountdown(deviceId); clearPendingClear(deviceId); }
+function clearAllTimers(deviceId) {
+  clearOffline(deviceId); clearCountdown(deviceId); clearPendingClear(deviceId);
+}
 
 function showStatus(deviceId, cls, txt, autoClearMs, onClear) {
   const statusEl = document.getElementById("status-" + deviceId);
@@ -507,9 +587,7 @@ function startCooldown(deviceId, ringBtn) {
   }, 1000);
 }
 
-// ══════════════════════════════════════════════════════════════════
-// FIX: reads from rooms/12345/{deviceId}/ringStatus (app writes here)
-// ══════════════════════════════════════════════════════════════════
+// Fixed path — app writes rooms/12345/{deviceId}/ringStatus
 function listenRingStatus(deviceId) {
   const listener = db.ref("rooms/" + ROOM + "/" + deviceId + "/ringStatus").on("value", snap => {
     const status = snap.val();
@@ -543,9 +621,16 @@ function listenRingStatus(deviceId) {
       soundStop();
       const startedAt = ringStartTimes[deviceId];
       if (startedAt) {
-        updateHistoryFields(deviceId, { stoppedBy: "Stopped by device", duration: formatDuration(Date.now() - startedAt), stoppedTime: new Date().toLocaleTimeString() });
+        updateHistoryFields(deviceId, {
+          stoppedBy: "Stopped by device",
+          duration: formatDuration(Date.now() - startedAt),
+          stoppedTime: new Date().toLocaleTimeString()
+        });
       } else {
-        updateHistoryFields(deviceId, { stoppedBy: "Stopped by device", stoppedTime: new Date().toLocaleTimeString() });
+        updateHistoryFields(deviceId, {
+          stoppedBy: "Stopped by device",
+          stoppedTime: new Date().toLocaleTimeString()
+        });
       }
       ringStartTimes[deviceId] = null;
     }
@@ -576,7 +661,8 @@ function startHistoryEntry(deviceId) {
 function updateHistoryFields(deviceId, fields) {
   const key = historyKeys[deviceId];
   if (!key) return;
-  db.ref("ringHistory/" + ROOM + "/" + key).update(fields).catch(error => console.error("History update error:", error));
+  db.ref("ringHistory/" + ROOM + "/" + key).update(fields)
+    .catch(error => console.error("History update error:", error));
 }
 
 function renderHistoryEntries(panel, snap) {
@@ -696,7 +782,10 @@ function sendCmd(oneSignalId, deviceId, action) {
             if (deviceState[deviceId] === "sending") {
               deviceState[deviceId] = "offline";
               showStatus(deviceId, "offline", "📴 Offline or no response");
-              updateHistoryFields(deviceId, { response: "Offline - no response", responseTime: new Date().toLocaleTimeString() });
+              updateHistoryFields(deviceId, {
+                response: "Offline - no response",
+                responseTime: new Date().toLocaleTimeString()
+              });
               soundError();
             }
           }, 5000);
@@ -732,12 +821,21 @@ function sendCmd(oneSignalId, deviceId, action) {
     })
     .then(res => {
       if (!res.ok) throw new Error("OneSignal request failed");
-      showStatus(deviceId, "stopped", "Stopped 🔇", 4000, () => { stoppedByWebsite[deviceId] = false; });
+      showStatus(deviceId, "stopped", "Stopped 🔇", 4000, () => {
+        stoppedByWebsite[deviceId] = false;
+      });
       const startedAt = ringStartTimes[deviceId];
       if (startedAt) {
-        updateHistoryFields(deviceId, { stoppedBy: "Stopped by you", duration: formatDuration(Date.now() - startedAt), stoppedTime: new Date().toLocaleTimeString() });
+        updateHistoryFields(deviceId, {
+          stoppedBy: "Stopped by you",
+          duration: formatDuration(Date.now() - startedAt),
+          stoppedTime: new Date().toLocaleTimeString()
+        });
       } else {
-        updateHistoryFields(deviceId, { stoppedBy: "Stopped by you", stoppedTime: new Date().toLocaleTimeString() });
+        updateHistoryFields(deviceId, {
+          stoppedBy: "Stopped by you",
+          stoppedTime: new Date().toLocaleTimeString()
+        });
       }
       ringStartTimes[deviceId] = null;
     })
@@ -760,7 +858,6 @@ function setStatus(el, cls, txt) {
 function esc(str) {
   return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
-
 function escAttr(str) {
   return String(str).replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
