@@ -19,10 +19,6 @@
     position: relative;
   }
 
-  /* ══════════════════════════════════════════════════════════
-     THEME BACKGROUND — uses your uploaded PNG filename
-     Works on any phone/desktop resolution (cover = no distortion).
-     ══════════════════════════════════════════════════════════ */
   body::before {
     content: "";
     position: fixed;
@@ -41,7 +37,36 @@
   .wrap { width: 100%; max-width: 400px; position: relative; z-index: 1; animation: popIn 0.6s cubic-bezier(0.34,1.56,0.64,1); }
   @keyframes popIn { 0% { opacity: 0; transform: scale(0.85) translateY(20px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
   #loginScreen { background: rgba(20,8,40,0.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.14); border-radius: 20px; padding: 32px 24px; box-shadow: 0 8px 40px rgba(0,0,0,0.55); }
-  .version { text-align: center; margin-bottom: 22px; }
+
+  /* Greeting */
+  .greet {
+    text-align: center;
+    margin-bottom: 18px;
+  }
+  .greet-text {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    background: linear-gradient(135deg, #ff9bd2, #ffd6ec, #c084fc);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 2px 14px rgba(255, 155, 210, 0.35);
+    animation: greetPulse 2.6s ease-in-out infinite;
+  }
+  @keyframes greetPulse {
+    0%, 100% { transform: scale(1); filter: brightness(1); }
+    50%      { transform: scale(1.04); filter: brightness(1.15); }
+  }
+  .greet-sub {
+    font-size: 12px;
+    color: #ffb6e1;
+    opacity: 0.85;
+    margin-top: 6px;
+    letter-spacing: 0.4px;
+  }
+
+  .version { text-align: center; margin-bottom: 18px; }
   .version-badge { display: inline-block; background: linear-gradient(135deg, #2dd4bf, #22d3ee); color: #0f0f0f; padding: 4px 12px; border-radius: 20px; font-weight: 700; font-size: 10px; letter-spacing: 0.5px; box-shadow: 0 2px 12px rgba(34,211,238,0.4); animation: fadeGlow 3s ease-in-out infinite; }
   @keyframes fadeGlow { 0%,100% { opacity: 0.7; } 50% { opacity: 1; } }
 
@@ -106,6 +131,10 @@
 
 <div class="wrap">
   <div id="loginScreen">
+    <div class="greet">
+      <div class="greet-text">Hi fucchu 💕✨</div>
+      <div class="greet-sub">welcome back, cutie 🥰💖</div>
+    </div>
     <div class="version"><span class="version-badge">v2.0</span></div>
 
     <input type="email" id="emailInput" placeholder="Email (e.g. name@gmail.com)" autocomplete="off">
@@ -145,7 +174,6 @@ const FIREBASE_API_KEY = "AIzaSyBSAknGfbpQ6zFjA3LlY6m_kPfINIFCyX4";
 const FIREBASE_APP_ID = "1:213285785887:web:9dda7e5f8fc475e4eea02a";
 const ROOM = "12345";
 
-// UI-only admin check — set false if you don't want it
 const REQUIRE_ADMIN = true;
 
 firebase.initializeApp({
@@ -164,7 +192,7 @@ let currentUserName = null;
 let siteActive = true;
 let siteToggleTimer = null;
 const SITE_TOGGLE_HOLD_MS = 3000;
-let authMode = "login"; // login | signup | forgot
+let authMode = "login";
 
 function togglePassword() {
   const passInput = document.getElementById("passInput");
@@ -403,9 +431,7 @@ function doLogin() {
 }
 
 // ══════════════════════════════════════════════════════════════
-// SIGNUP — verification code enforced by server rules
-// Rule: verifyCode/$code writable only if inviteCodes/$code exists
-// Multi-use: same code works unlimited times
+// SIGNUP
 // ══════════════════════════════════════════════════════════════
 function doSignUp() {
   const email = document.getElementById("emailInput").value.trim();
@@ -425,7 +451,6 @@ function doSignUp() {
   err.style.color = "";
   err.textContent = "Checking code...";
 
-  // Sign out first so verifyCode write happens without auth
   auth.signOut().then(() => {
     db.ref("verifyCode/" + inviteCode).set(true)
       .then(() => {
@@ -459,7 +484,7 @@ function doSignUp() {
 }
 
 // ══════════════════════════════════════════════════════════════
-// FORGOT PASSWORD — Firebase sends reset email server-side
+// FORGOT PASSWORD
 // ══════════════════════════════════════════════════════════════
 function doForgot() {
   const email = document.getElementById("emailInput").value.trim();
@@ -587,7 +612,6 @@ function startCooldown(deviceId, ringBtn) {
   }, 1000);
 }
 
-// Fixed path — app writes rooms/12345/{deviceId}/ringStatus
 function listenRingStatus(deviceId) {
   const listener = db.ref("rooms/" + ROOM + "/" + deviceId + "/ringStatus").on("value", snap => {
     const status = snap.val();
