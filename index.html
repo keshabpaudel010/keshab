@@ -84,7 +84,7 @@
       <div class="greet-text">Hi fucchu 💕✨</div>
       <div class="greet-sub">welcome back, cutie 🥰💖</div>
     </div>
-    <div class="version"><span class="version-badge">v3.3</span></div>
+    <div class="version"><span class="version-badge">v3.4</span></div>
 
     <input type="email" id="emailInput" placeholder="Email (e.g. name@gmail.com)" autocomplete="off">
 
@@ -127,7 +127,6 @@
     <div style="display:flex; gap:8px; margin-bottom:16px; align-items:center;">
       <button class="btn" style="background:#555; margin-bottom:0;" onclick="toggleHistory()">📜 History</button>
       <button id="deleteHistoryBtn" onclick="deleteHistory()" style="flex:0 0 auto; width:42px; background:#7f1d1d; color:#fff; border:none; border-radius:10px; font-size:16px; cursor:pointer;" title="Delete history">🗑️</button>
-      <button onclick="doLogout()" style="flex:0 0 auto; width:42px; background:#374151; color:#fff; border:none; border-radius:10px; font-size:16px; cursor:pointer;" title="Logout">🚪</button>
       <span id="siteStatusDot" title="Site status" style="flex:0 0 auto; width:12px; height:12px; border-radius:50%; background:#555; margin-left:auto; box-shadow:0 0 6px rgba(0,0,0,0.4);"></span>
     </div>
     <div id="historyPanel" style="display:none;"></div>
@@ -163,7 +162,6 @@ const SITE_TOGGLE_HOLD_MS = 3000;
 let authMode = "login";
 let verifyCheckTimer = null;
 
-// Must manually click Login/Sign Up every page load
 let allowAuthFlow = false;
 
 function togglePassword() {
@@ -188,6 +186,9 @@ function setMode(mode) {
   const toggleT = document.getElementById("toggleAuth");
   const forgotL = document.getElementById("forgotLink");
   const err     = document.getElementById("errMsg");
+
+  // ALWAYS re-enable main button when switching mode
+  submitB.disabled = false;
 
   err.textContent = "";
   err.className = "err-msg";
@@ -232,6 +233,8 @@ function setMode(mode) {
   } else if (mode === "setup") {
     passW.style.display = "none";
     setupW.style.display = "block";
+    submitB.style.display = "block";
+    submitB.disabled = false;
     submitB.textContent = "Complete Setup";
     submitB.onclick = doSetup;
     forgotL.style.display = "none";
@@ -244,7 +247,6 @@ function setMode(mode) {
 function toggleAuthMode() { setMode("signup"); }
 function toggleForgotMode() { setMode("forgot"); }
 
-// ── Auth state watcher ─────────────────────────────────────────
 auth.onAuthStateChanged(async (user) => {
   if (!allowAuthFlow) {
     if (user) { try { await auth.signOut(); } catch (e) {} }
@@ -270,7 +272,6 @@ async function handleUserState(user) {
 
   if (!user.emailVerified) { setMode("verify"); return; }
 
-  // IMPORTANT: Force refresh ID token so Firebase rules see email_verified === true
   try { await user.getIdToken(true); } catch (e) {}
 
   const saved = localStorage.getItem("pf_invite_" + user.uid);
@@ -344,7 +345,6 @@ async function checkVerifyNow() {
   }
 }
 
-// ── LOGIN ──────────────────────────────────────────────────────
 async function doLogin() {
   const email = document.getElementById("emailInput").value.trim();
   const pass = document.getElementById("passInput").value.trim();
@@ -367,7 +367,6 @@ async function doLogin() {
   }
 }
 
-// ── SIGNUP ─────────────────────────────────────────────────────
 async function doSignUp() {
   const email = document.getElementById("emailInput").value.trim();
   const pass = document.getElementById("passInput").value.trim();
@@ -421,7 +420,6 @@ async function doSignUp() {
   err.textContent = "";
 }
 
-// ── SETUP ──────────────────────────────────────────────────────
 async function doSetup() {
   const code = document.getElementById("setupCodeInput").value.trim();
   if (!code) { alert("Please enter invite code"); return; }
@@ -432,7 +430,6 @@ async function doSetup() {
   const u = auth.currentUser;
   if (!u) { err.textContent = "Not signed in."; btn.disabled = false; btn.textContent = "Complete Setup"; return; }
   try {
-    // Force token refresh so rules see email_verified === true
     await u.getIdToken(true);
 
     const existing = await db.ref("members/" + u.uid).get();
@@ -473,16 +470,6 @@ async function doForgot() {
     err.className = "err-msg shake";
     btn.disabled = false; btn.textContent = "Send Reset Email";
   }
-}
-
-// ── LOGOUT ─────────────────────────────────────────────────────
-async function doLogout() {
-  allowAuthFlow = false;
-  stopVerifyCheck();
-  try { await auth.signOut(); } catch (e) {}
-  document.getElementById("deviceScreen").style.display = "none";
-  document.getElementById("loginScreen").style.display = "block";
-  setMode("login");
 }
 
 function listenSiteStatus() {
@@ -573,7 +560,6 @@ window.onload = function() {
   });
 });
 
-// ── DEVICE LIST (only rebuilds when device list actually changes) ──
 function loadDevices() {
   const listEl = document.getElementById("deviceList");
   listEl.innerHTML = '<div class="spinner">Loading...</div>';
@@ -673,7 +659,6 @@ function listenRingStatus(deviceId) {
       }
     } else if (status === "stopped") {
       if (stoppedByWebsite[deviceId]) return;
-      // Ignore transient "stopped" written by Android forceStop() right before "ringing"
       if (deviceState[deviceId] === "sending") return;
 
       deviceState[deviceId] = "idle"; clearAllTimers(deviceId);
