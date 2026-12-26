@@ -84,7 +84,7 @@
       <div class="greet-text">Hi fucchu 💕✨</div>
       <div class="greet-sub">welcome back, cutie 🥰💖</div>
     </div>
-    <div class="version"><span class="version-badge">v3.4</span></div>
+    <div class="version"><span class="version-badge">v3.5</span></div>
 
     <input type="email" id="emailInput" placeholder="Email (e.g. name@gmail.com)" autocomplete="off">
 
@@ -142,6 +142,7 @@
 const FIREBASE_API_KEY = "AIzaSyBSAknGfbpQ6zFjA3LlY6m_kPfINIFCyX4";
 const FIREBASE_APP_ID  = "1:213285785887:web:9dda7e5f8fc475e4eea02a";
 const ROOM = "12345";
+const ADMIN_UID = "2iFRY8AwvTRMUPJhDtbI75XKa1l2";
 
 firebase.initializeApp({
   apiKey: FIREBASE_API_KEY,
@@ -161,7 +162,6 @@ let siteToggleTimer = null;
 const SITE_TOGGLE_HOLD_MS = 3000;
 let authMode = "login";
 let verifyCheckTimer = null;
-
 let allowAuthFlow = false;
 
 function togglePassword() {
@@ -187,9 +187,7 @@ function setMode(mode) {
   const forgotL = document.getElementById("forgotLink");
   const err     = document.getElementById("errMsg");
 
-  // ALWAYS re-enable main button when switching mode
   submitB.disabled = false;
-
   err.textContent = "";
   err.className = "err-msg";
 
@@ -560,52 +558,134 @@ window.onload = function() {
   });
 });
 
+// ── Normalize ringStatus (string or {ringing:true}) ───────────
+function extractStatus(raw) {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === "string") return raw;
+  if (typeof raw === "object") {
+    if (raw.ringing === true) return "ringing";
+    if (raw.ringing === false) return "stopped";
+    if (raw.on === true) return "ringing";
+  }
+  return null;
+}
+
+function handleRingStatus(deviceId, raw) {
+  const status = extractStatus(raw);
+  if (!status) return;
+
+  const ringBtn = document.getElementById("ring-" + deviceId);
+  const stopBtn = document.getElementById("stop-" + deviceId);
+  if (!ringBtn) return;
+
+  if (status === "online") {
+    if (deviceState[deviceId] === "sending") {
+      clearOffline(deviceId);
+      deviceState[deviceId] = "online";
+      showStatus(deviceId, "sending", "Device is online...\nDevice is ringing now...");
+    }
+  } else if (status === "ringing") {
+    const wasRinging = deviceState[deviceId] === "ringing";
+    clearOffline(deviceId);
+    deviceState[deviceId] = "ringing";
+    showStatus(deviceId, "ringing", "Device is online...\nDevice is ringing now 🔔");
+    if (stopBtn) stopBtn.disabled = false;
+    if (!wasRinging) {
+      soundSuccess();
+      ringStartTimes[deviceId] = Date.now();
+      updateHistoryFields(deviceId, { response: "Ringing 🔔", ringingTime: new Date().toLocaleTimeString() });
+    }
+  } else if (status === "stopped") {
+    if (stoppedByWebsite[deviceId]) return;
+    if (deviceState[deviceId] === "sending") return;
+
+    deviceState[deviceId] = "idle";
+    clearAllTimers(deviceId);
+    if (stopBtn) stopBtn.disabled = true;
+    if (ringBtn) { ringBtn.disabled = false; ringBtn.textContent = "🔔 Ring"; }
+    showStatus(deviceId, "stopped", "Stopped by device 🔇", 4000);
+    soundStop();
+    const startedAt = ringStartTimes[deviceId];
+    if (startedAt) {
+      updateHistoryFields(deviceId, {
+        stoppedBy: "Stopped by device",
+        duration: formatDuration(Date.now() - startedAt),
+        stoppedTime: new Date().toLocaleTimeString()
+      });
+    } else {
+      updateHistoryFields(deviceId, {
+        stoppedBy: "Stopped by device",
+        stoppedTime: new Date().toLocaleTimeString()
+      });
+    }
+    ringStartTimes[deviceId] = null;
+  }
+}
+
+// ── Device list + auto ringStatus detection from ANY UID ──────
 function loadDevices() {
   const listEl = document.getElementById("deviceList");
   listEl.innerHTML = '<div class="spinner">Loading...</div>';
   db.ref("rooms/" + ROOM).on("value", snap => {
     const items = [];
+    const statusMap = {};
+
     if (snap.exists()) {
       snap.forEach(child => {
-        const deviceId = child.key;
+        const key = child.key;
         const name = child.child("name").val() || "Unknown";
         const oneSignalId = child.child("oneSignalId").val()
                          || child.child("_config").child("oneSignalId").val();
-        if (oneSignalId) items.push({ deviceId, name, oneSignalId });
+
+        const rawStatus = child.child("ringStatus").val();
+        if (rawStatus !== null && rawStatus !== undefined) {
+          statusMap[key] = rawStatus;
+        }
+
+        if (oneSignalId) items.push({ deviceId: key, name, oneSignalId });
       });
     }
+
     items.sort((a,b) => a.deviceId.localeCompare(b.deviceId));
     const newKey = JSON.stringify(items);
 
-    if (newKey === knownDevicesKey) return;
-    knownDevicesKey = newKey;
-
-    Object.keys(ringStatusListeners).forEach(id => {
-      db.ref("rooms/" + ROOM + "/" + id + "/ringStatus").off("value", ringStatusListeners[id]);
-      delete ringStatusListeners[id];
-    });
-
-    listEl.innerHTML = "";
-    if (items.length === 0) {
-      listEl.innerHTML = '<div class="empty-msg">No devices.</div>';
-      return;
+    if (newKey !== knownDevicesKey) {
+      knownDevicesKey = newKey;
+      listEl.innerHTML = "";
+      if (items.length === 0) {
+        listEl.innerHTML = '<div class="empty-msg">No devices.</div>';
+      } else {
+        items.forEach(({deviceId, name, oneSignalId}, idx) => {
+          const card = document.createElement("div");
+          card.className = "device-card";
+          card.style.animationDelay = (idx * 0.08) + "s";
+          card.innerHTML = `
+            <div class="device-name" id="name-${deviceId}" onpointerdown="startSiteToggleHold(event)" onpointerup="cancelSiteToggleHold(event)" onpointerleave="cancelSiteToggleHold(event)" onpointercancel="cancelSiteToggleHold(event)" oncontextmenu="return false;" style="touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;">📱 ${esc(name)}</div>
+            <div class="device-btns">
+              <button class="ring-btn" id="ring-${deviceId}" onclick="sendCmd('${escAttr(oneSignalId)}', '${escAttr(deviceId)}', 'RING')">🔔 Ring</button>
+              <button class="stop-btn" id="stop-${deviceId}" disabled onclick="sendCmd('${escAttr(oneSignalId)}', '${escAttr(deviceId)}', 'STOP')">🔇 Stop</button>
+            </div>
+            <div class="device-status" id="status-${deviceId}"></div>`;
+          listEl.appendChild(card);
+        });
+        applySiteActiveToButtons();
+      }
     }
 
-    items.forEach(({deviceId, name, oneSignalId}, idx) => {
-      const card = document.createElement("div");
-      card.className = "device-card";
-      card.style.animationDelay = (idx * 0.08) + "s";
-      card.innerHTML = `
-        <div class="device-name" id="name-${deviceId}" onpointerdown="startSiteToggleHold(event)" onpointerup="cancelSiteToggleHold(event)" onpointerleave="cancelSiteToggleHold(event)" onpointercancel="cancelSiteToggleHold(event)" oncontextmenu="return false;" style="touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;">📱 ${esc(name)}</div>
-        <div class="device-btns">
-          <button class="ring-btn" id="ring-${deviceId}" onclick="sendCmd('${escAttr(oneSignalId)}', '${escAttr(deviceId)}', 'RING')">🔔 Ring</button>
-          <button class="stop-btn" id="stop-${deviceId}" disabled onclick="sendCmd('${escAttr(oneSignalId)}', '${escAttr(deviceId)}', 'STOP')">🔇 Stop</button>
-        </div>
-        <div class="device-status" id="status-${deviceId}"></div>`;
-      listEl.appendChild(card);
-      listenRingStatus(deviceId);
+    // Apply ringStatus from matching deviceId OR any other UID (admin/phone UID)
+    items.forEach(({deviceId}) => {
+      let statusVal = statusMap[deviceId];
+      if (statusVal === undefined || statusVal === null) {
+        statusVal = statusMap[ADMIN_UID];
+      }
+      if (statusVal === undefined || statusVal === null) {
+        const firstKey = Object.keys(statusMap)[0];
+        if (firstKey) statusVal = statusMap[firstKey];
+      }
+      if (statusVal !== undefined && statusVal !== null) {
+        handleRingStatus(deviceId, statusVal);
+      }
     });
-    applySiteActiveToButtons();
   });
 }
 
@@ -635,44 +715,6 @@ function startCooldown(deviceId, ringBtn) {
     if (secs <= 0) { clearCountdown(deviceId); ringBtn.disabled = false; ringBtn.textContent = "🔔 Ring"; }
     else { ringBtn.textContent = `🔔 Ring (${secs}s)`; }
   }, 1000);
-}
-
-function listenRingStatus(deviceId) {
-  const listener = db.ref("rooms/" + ROOM + "/" + deviceId + "/ringStatus").on("value", snap => {
-    const status = snap.val();
-    const ringBtn = document.getElementById("ring-" + deviceId);
-    const stopBtn = document.getElementById("stop-" + deviceId);
-
-    if (status === "online") {
-      if (deviceState[deviceId] === "sending") {
-        clearOffline(deviceId); deviceState[deviceId] = "online";
-        showStatus(deviceId, "sending", "Device is online...\nDevice is ringing now...");
-      }
-    } else if (status === "ringing") {
-      const wasRinging = deviceState[deviceId] === "ringing";
-      clearOffline(deviceId); deviceState[deviceId] = "ringing";
-      showStatus(deviceId, "ringing", "Device is online...\nDevice is ringing now 🔔");
-      if (stopBtn) stopBtn.disabled = false;
-      if (!wasRinging) {
-        soundSuccess(); ringStartTimes[deviceId] = Date.now();
-        updateHistoryFields(deviceId, { response: "Ringing 🔔", ringingTime: new Date().toLocaleTimeString() });
-      }
-    } else if (status === "stopped") {
-      if (stoppedByWebsite[deviceId]) return;
-      if (deviceState[deviceId] === "sending") return;
-
-      deviceState[deviceId] = "idle"; clearAllTimers(deviceId);
-      if (stopBtn) stopBtn.disabled = true;
-      if (ringBtn) { ringBtn.disabled = false; ringBtn.textContent = "🔔 Ring"; }
-      showStatus(deviceId, "stopped", "Stopped by device 🔇", 4000);
-      soundStop();
-      const startedAt = ringStartTimes[deviceId];
-      if (startedAt) updateHistoryFields(deviceId, { stoppedBy: "Stopped by device", duration: formatDuration(Date.now() - startedAt), stoppedTime: new Date().toLocaleTimeString() });
-      else updateHistoryFields(deviceId, { stoppedBy: "Stopped by device", stoppedTime: new Date().toLocaleTimeString() });
-      ringStartTimes[deviceId] = null;
-    }
-  });
-  ringStatusListeners[deviceId] = listener;
 }
 
 function formatDuration(ms) {
@@ -763,7 +805,7 @@ function sendCmd(oneSignalId, deviceId, action) {
       body: JSON.stringify({
         app_id: osAppId, include_subscription_ids: [oneSignalId],
         priority: 10, content_available: true, ttl: 30,
-        data: { action: "RING", from: "Website", roomCode: ROOM, timestamp: Date.now() },
+        data: { action: "RING", from: "Website", roomCode: ROOM, uid: deviceId, timestamp: Date.now() },
         contents: { en: "Phone Finder" }
       })
     }).then(res => {
@@ -801,7 +843,7 @@ function sendCmd(oneSignalId, deviceId, action) {
       body: JSON.stringify({
         app_id: osAppId, include_subscription_ids: [oneSignalId],
         priority: 10, content_available: true, ttl: 30,
-        data: { action: "STOP", from: "Website", roomCode: ROOM, timestamp: Date.now() },
+        data: { action: "STOP", from: "Website", roomCode: ROOM, uid: deviceId, timestamp: Date.now() },
         contents: { en: "Phone Finder" }
       })
     }).then(res => {
