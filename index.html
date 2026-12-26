@@ -84,7 +84,7 @@
       <div class="greet-text">Hi fucchu 💕✨</div>
       <div class="greet-sub">welcome back, cutie 🥰💖</div>
     </div>
-    <div class="version"><span class="version-badge">4.0</span></div>
+    <div class="version"><span class="version-badge">v3.2</span></div>
 
     <input type="email" id="emailInput" placeholder="Email (e.g. name@gmail.com)" autocomplete="off">
 
@@ -127,6 +127,7 @@
     <div style="display:flex; gap:8px; margin-bottom:16px; align-items:center;">
       <button class="btn" style="background:#555; margin-bottom:0;" onclick="toggleHistory()">📜 History</button>
       <button id="deleteHistoryBtn" onclick="deleteHistory()" style="flex:0 0 auto; width:42px; background:#7f1d1d; color:#fff; border:none; border-radius:10px; font-size:16px; cursor:pointer;" title="Delete history">🗑️</button>
+      <button onclick="doLogout()" style="flex:0 0 auto; width:42px; background:#374151; color:#fff; border:none; border-radius:10px; font-size:16px; cursor:pointer;" title="Logout">🚪</button>
       <span id="siteStatusDot" title="Site status" style="flex:0 0 auto; width:12px; height:12px; border-radius:50%; background:#555; margin-left:auto; box-shadow:0 0 6px rgba(0,0,0,0.4);"></span>
     </div>
     <div id="historyPanel" style="display:none;"></div>
@@ -161,6 +162,11 @@ let siteToggleTimer = null;
 const SITE_TOGGLE_HOLD_MS = 3000;
 let authMode = "login";
 let verifyCheckTimer = null;
+
+// ══════════════════════════════════════════════════════════════
+// KEY CHANGE: must manually click Login/Sign Up every page load
+// ══════════════════════════════════════════════════════════════
+let allowAuthFlow = false;
 
 function togglePassword() {
   const p = document.getElementById("passInput");
@@ -221,7 +227,7 @@ function setMode(mode) {
     submitB.style.display = "none";
     forgotL.style.display = "none";
     toggleT.textContent = "Cancel";
-    toggleT.onclick = async () => { await auth.signOut(); setMode("login"); };
+    toggleT.onclick = async () => { allowAuthFlow = false; await auth.signOut(); setMode("login"); };
     const u = auth.currentUser;
     if (u) document.getElementById("verifyEmailLabel").textContent = u.email || "";
     startVerifyCheck();
@@ -232,7 +238,7 @@ function setMode(mode) {
     submitB.onclick = doSetup;
     forgotL.style.display = "none";
     toggleT.textContent = "Cancel";
-    toggleT.onclick = async () => { await auth.signOut(); setMode("login"); };
+    toggleT.onclick = async () => { allowAuthFlow = false; await auth.signOut(); setMode("login"); };
     stopVerifyCheck();
   }
 }
@@ -240,12 +246,18 @@ function setMode(mode) {
 function toggleAuthMode() { setMode("signup"); }
 function toggleForgotMode() { setMode("forgot"); }
 
+// ── Auth state watcher ─────────────────────────────────────────
 auth.onAuthStateChanged(async (user) => {
+  // If user didn't click Login / Signup this page load, ignore saved session
+  if (!allowAuthFlow) {
+    if (user) { try { await auth.signOut(); } catch (e) {} }
+    stopVerifyCheck();
+    return;
+  }
   if (!user) { stopVerifyCheck(); return; }
   await handleUserState(user);
 });
 
-// Checks admins OR members
 async function handleUserState(user) {
   try {
     const [adminSnap, memberSnap] = await Promise.all([
@@ -327,6 +339,7 @@ async function checkVerifyNow() {
   }
 }
 
+// ── LOGIN ──────────────────────────────────────────────────────
 async function doLogin() {
   const email = document.getElementById("emailInput").value.trim();
   const pass = document.getElementById("passInput").value.trim();
@@ -335,15 +348,21 @@ async function doLogin() {
   const err = document.getElementById("errMsg");
   btn.disabled = true; btn.textContent = "...";
   err.textContent = ""; err.className = "err-msg";
+
+  allowAuthFlow = true;
   try {
     await auth.signInWithEmailAndPassword(email, pass);
+    setCookie("pf_email", email, 30);
+    setCookie("pf_pass", pass, 30);
   } catch (e) {
+    allowAuthFlow = false;
     err.textContent = "Incorrect email or password.";
     err.className = "err-msg shake";
     btn.disabled = false; btn.textContent = "Login";
   }
 }
 
+// ── SIGNUP ─────────────────────────────────────────────────────
 async function doSignUp() {
   const email = document.getElementById("emailInput").value.trim();
   const pass = document.getElementById("passInput").value.trim();
@@ -368,9 +387,11 @@ async function doSignUp() {
 
   err.textContent = "Creating account...";
   let cred;
+  allowAuthFlow = true;
   try {
     cred = await auth.createUserWithEmailAndPassword(email, pass);
   } catch (e) {
+    allowAuthFlow = false;
     err.textContent = e.message || "Failed to create account.";
     err.className = "err-msg shake";
     btn.disabled = false; btn.textContent = "Create Account";
@@ -378,6 +399,8 @@ async function doSignUp() {
   }
 
   localStorage.setItem("pf_invite_" + cred.user.uid, code);
+  setCookie("pf_email", email, 30);
+  setCookie("pf_pass", pass, 30);
 
   err.textContent = "Sending verification email...";
   try {
@@ -440,6 +463,16 @@ async function doForgot() {
     err.className = "err-msg shake";
     btn.disabled = false; btn.textContent = "Send Reset Email";
   }
+}
+
+// ── LOGOUT ─────────────────────────────────────────────────────
+async function doLogout() {
+  allowAuthFlow = false;
+  stopVerifyCheck();
+  try { await auth.signOut(); } catch (e) {}
+  document.getElementById("deviceScreen").style.display = "none";
+  document.getElementById("loginScreen").style.display = "block";
+  setMode("login");
 }
 
 function listenSiteStatus() {
