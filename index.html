@@ -84,7 +84,7 @@
       <div class="greet-text">Hi fucchu 💕✨</div>
       <div class="greet-sub">welcome back, cutie 🥰💖</div>
     </div>
-    <div class="version"><span class="version-badge">v3.5</span></div>
+    <div class="version"><span class="version-badge">v3.6</span></div>
 
     <input type="email" id="emailInput" placeholder="Email (e.g. name@gmail.com)" autocomplete="off">
 
@@ -142,7 +142,6 @@
 const FIREBASE_API_KEY = "AIzaSyBSAknGfbpQ6zFjA3LlY6m_kPfINIFCyX4";
 const FIREBASE_APP_ID  = "1:213285785887:web:9dda7e5f8fc475e4eea02a";
 const ROOM = "12345";
-const ADMIN_UID = "2iFRY8AwvTRMUPJhDtbI75XKa1l2";
 
 firebase.initializeApp({
   apiKey: FIREBASE_API_KEY,
@@ -507,8 +506,6 @@ function toggleSiteStatus() {
   }).catch(e => console.error(e));
 }
 
-const ringStatusListeners = {};
-let historyListener = null;
 const historyKeys = {};
 const ringStartTimes = {};
 const stoppedByWebsite = {};
@@ -558,33 +555,30 @@ window.onload = function() {
   });
 });
 
-// ── Normalize ringStatus (string or {ringing:true}) ───────────
 function extractStatus(raw) {
   if (raw === null || raw === undefined) return null;
   if (typeof raw === "string") return raw;
   if (typeof raw === "object") {
     if (raw.ringing === true) return "ringing";
     if (raw.ringing === false) return "stopped";
-    if (raw.on === true) return "ringing";
   }
   return null;
 }
 
-function handleRingStatus(deviceId, raw) {
-  const status = extractStatus(raw);
-  if (!status) return;
+function handleRingStatus(deviceId, roomStatus) {
+  if (!roomStatus) return;
 
   const ringBtn = document.getElementById("ring-" + deviceId);
   const stopBtn = document.getElementById("stop-" + deviceId);
   if (!ringBtn) return;
 
-  if (status === "online") {
+  if (roomStatus === "online") {
     if (deviceState[deviceId] === "sending") {
       clearOffline(deviceId);
       deviceState[deviceId] = "online";
       showStatus(deviceId, "sending", "Device is online...\nDevice is ringing now...");
     }
-  } else if (status === "ringing") {
+  } else if (roomStatus === "ringing") {
     const wasRinging = deviceState[deviceId] === "ringing";
     clearOffline(deviceId);
     deviceState[deviceId] = "ringing";
@@ -595,7 +589,7 @@ function handleRingStatus(deviceId, raw) {
       ringStartTimes[deviceId] = Date.now();
       updateHistoryFields(deviceId, { response: "Ringing 🔔", ringingTime: new Date().toLocaleTimeString() });
     }
-  } else if (status === "stopped") {
+  } else if (roomStatus === "stopped") {
     if (stoppedByWebsite[deviceId]) return;
     if (deviceState[deviceId] === "sending") return;
 
@@ -622,13 +616,12 @@ function handleRingStatus(deviceId, raw) {
   }
 }
 
-// ── Device list + auto ringStatus detection from ANY UID ──────
 function loadDevices() {
   const listEl = document.getElementById("deviceList");
   listEl.innerHTML = '<div class="spinner">Loading...</div>';
   db.ref("rooms/" + ROOM).on("value", snap => {
     const items = [];
-    const statusMap = {};
+    const statuses = [];
 
     if (snap.exists()) {
       snap.forEach(child => {
@@ -638,13 +631,18 @@ function loadDevices() {
                          || child.child("_config").child("oneSignalId").val();
 
         const rawStatus = child.child("ringStatus").val();
-        if (rawStatus !== null && rawStatus !== undefined) {
-          statusMap[key] = rawStatus;
-        }
+        const st = extractStatus(rawStatus);
+        if (st) statuses.push(st);
 
         if (oneSignalId) items.push({ deviceId: key, name, oneSignalId });
       });
     }
+
+    // Priority: ringing > stopped > online
+    let roomStatus = null;
+    if (statuses.includes("ringing")) roomStatus = "ringing";
+    else if (statuses.includes("stopped")) roomStatus = "stopped";
+    else if (statuses.includes("online")) roomStatus = "online";
 
     items.sort((a,b) => a.deviceId.localeCompare(b.deviceId));
     const newKey = JSON.stringify(items);
@@ -672,20 +670,9 @@ function loadDevices() {
       }
     }
 
-    // Apply ringStatus from matching deviceId OR any other UID (admin/phone UID)
-    items.forEach(({deviceId}) => {
-      let statusVal = statusMap[deviceId];
-      if (statusVal === undefined || statusVal === null) {
-        statusVal = statusMap[ADMIN_UID];
-      }
-      if (statusVal === undefined || statusVal === null) {
-        const firstKey = Object.keys(statusMap)[0];
-        if (firstKey) statusVal = statusMap[firstKey];
-      }
-      if (statusVal !== undefined && statusVal !== null) {
-        handleRingStatus(deviceId, statusVal);
-      }
-    });
+    if (roomStatus) {
+      items.forEach(({deviceId}) => handleRingStatus(deviceId, roomStatus));
+    }
   });
 }
 
