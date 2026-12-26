@@ -84,7 +84,7 @@
       <div class="greet-text">Hi fucchu 💕✨</div>
       <div class="greet-sub">welcome back, cutie 🥰💖</div>
     </div>
-    <div class="version"><span class="version-badge">v3.2</span></div>
+    <div class="version"><span class="version-badge">v3.3</span></div>
 
     <input type="email" id="emailInput" placeholder="Email (e.g. name@gmail.com)" autocomplete="off">
 
@@ -163,9 +163,7 @@ const SITE_TOGGLE_HOLD_MS = 3000;
 let authMode = "login";
 let verifyCheckTimer = null;
 
-// ══════════════════════════════════════════════════════════════
-// KEY CHANGE: must manually click Login/Sign Up every page load
-// ══════════════════════════════════════════════════════════════
+// Must manually click Login/Sign Up every page load
 let allowAuthFlow = false;
 
 function togglePassword() {
@@ -248,7 +246,6 @@ function toggleForgotMode() { setMode("forgot"); }
 
 // ── Auth state watcher ─────────────────────────────────────────
 auth.onAuthStateChanged(async (user) => {
-  // If user didn't click Login / Signup this page load, ignore saved session
   if (!allowAuthFlow) {
     if (user) { try { await auth.signOut(); } catch (e) {} }
     stopVerifyCheck();
@@ -273,6 +270,9 @@ async function handleUserState(user) {
 
   if (!user.emailVerified) { setMode("verify"); return; }
 
+  // IMPORTANT: Force refresh ID token so Firebase rules see email_verified === true
+  try { await user.getIdToken(true); } catch (e) {}
+
   const saved = localStorage.getItem("pf_invite_" + user.uid);
   if (saved) {
     try {
@@ -281,7 +281,10 @@ async function handleUserState(user) {
       currentUserName = user.email ? user.email.split('@')[0] : "User";
       await enterApp();
       return;
-    } catch (e) { localStorage.removeItem("pf_invite_" + user.uid); }
+    } catch (e) {
+      console.error("auto member write failed:", e);
+      localStorage.removeItem("pf_invite_" + user.uid);
+    }
   }
   setMode("setup");
 }
@@ -305,6 +308,7 @@ function startVerifyCheck() {
     const fresh = auth.currentUser;
     if (fresh && fresh.emailVerified) {
       stopVerifyCheck();
+      try { await fresh.getIdToken(true); } catch (e) {}
       await handleUserState(fresh);
     }
   }, 3000);
@@ -333,6 +337,7 @@ async function checkVerifyNow() {
   const fresh = auth.currentUser;
   if (fresh && fresh.emailVerified) {
     stopVerifyCheck(); err.textContent = "";
+    try { await fresh.getIdToken(true); } catch (e) {}
     await handleUserState(fresh);
   } else {
     err.textContent = "Not verified yet. Click link in email then retry.";
@@ -416,6 +421,7 @@ async function doSignUp() {
   err.textContent = "";
 }
 
+// ── SETUP ──────────────────────────────────────────────────────
 async function doSetup() {
   const code = document.getElementById("setupCodeInput").value.trim();
   if (!code) { alert("Please enter invite code"); return; }
@@ -426,6 +432,9 @@ async function doSetup() {
   const u = auth.currentUser;
   if (!u) { err.textContent = "Not signed in."; btn.disabled = false; btn.textContent = "Complete Setup"; return; }
   try {
+    // Force token refresh so rules see email_verified === true
+    await u.getIdToken(true);
+
     const existing = await db.ref("members/" + u.uid).get();
     if (existing.exists()) {
       btn.disabled = false; btn.textContent = "Complete Setup";
@@ -440,7 +449,8 @@ async function doSetup() {
     currentUserName = u.email ? u.email.split('@')[0] : "User";
     await enterApp();
   } catch (e) {
-    err.textContent = "Invalid invite code. Try again.";
+    console.error("Setup error:", e);
+    err.textContent = "Setup failed: " + (e.message || "Invalid invite code");
     err.className = "err-msg shake";
     btn.disabled = false; btn.textContent = "Complete Setup";
   }
@@ -519,6 +529,7 @@ const ringStartTimes = {};
 const stoppedByWebsite = {};
 const deviceState = {};
 const timers = {};
+let knownDevicesKey = "";
 
 let audioCtx = null;
 function getAudioCtx() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === "suspended") audioCtx.resume(); return audioCtx; }
@@ -562,26 +573,42 @@ window.onload = function() {
   });
 });
 
+// ── DEVICE LIST (only rebuilds when device list actually changes) ──
 function loadDevices() {
   const listEl = document.getElementById("deviceList");
   listEl.innerHTML = '<div class="spinner">Loading...</div>';
   db.ref("rooms/" + ROOM).on("value", snap => {
+    const items = [];
+    if (snap.exists()) {
+      snap.forEach(child => {
+        const deviceId = child.key;
+        const name = child.child("name").val() || "Unknown";
+        const oneSignalId = child.child("oneSignalId").val()
+                         || child.child("_config").child("oneSignalId").val();
+        if (oneSignalId) items.push({ deviceId, name, oneSignalId });
+      });
+    }
+    items.sort((a,b) => a.deviceId.localeCompare(b.deviceId));
+    const newKey = JSON.stringify(items);
+
+    if (newKey === knownDevicesKey) return;
+    knownDevicesKey = newKey;
+
     Object.keys(ringStatusListeners).forEach(id => {
       db.ref("rooms/" + ROOM + "/" + id + "/ringStatus").off("value", ringStatusListeners[id]);
       delete ringStatusListeners[id];
     });
+
     listEl.innerHTML = "";
-    if (!snap.exists()) { listEl.innerHTML = '<div class="empty-msg">No devices.</div>'; return; }
-    let count = 0;
-    snap.forEach(child => {
-      const deviceId = child.key;
-      let name = child.child("name").val() || "Unknown";
-      const oneSignalId = child.child("oneSignalId").val() || child.child("_config").child("oneSignalId").val();
-      if (!oneSignalId) return;
-      count++;
+    if (items.length === 0) {
+      listEl.innerHTML = '<div class="empty-msg">No devices.</div>';
+      return;
+    }
+
+    items.forEach(({deviceId, name, oneSignalId}, idx) => {
       const card = document.createElement("div");
       card.className = "device-card";
-      card.style.animationDelay = ((count - 1) * 0.08) + "s";
+      card.style.animationDelay = (idx * 0.08) + "s";
       card.innerHTML = `
         <div class="device-name" id="name-${deviceId}" onpointerdown="startSiteToggleHold(event)" onpointerup="cancelSiteToggleHold(event)" onpointerleave="cancelSiteToggleHold(event)" onpointercancel="cancelSiteToggleHold(event)" oncontextmenu="return false;" style="touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;">📱 ${esc(name)}</div>
         <div class="device-btns">
@@ -592,7 +619,6 @@ function loadDevices() {
       listEl.appendChild(card);
       listenRingStatus(deviceId);
     });
-    if (count === 0) listEl.innerHTML = '<div class="empty-msg">No devices.</div>';
     applySiteActiveToButtons();
   });
 }
@@ -630,6 +656,7 @@ function listenRingStatus(deviceId) {
     const status = snap.val();
     const ringBtn = document.getElementById("ring-" + deviceId);
     const stopBtn = document.getElementById("stop-" + deviceId);
+
     if (status === "online") {
       if (deviceState[deviceId] === "sending") {
         clearOffline(deviceId); deviceState[deviceId] = "online";
@@ -646,6 +673,9 @@ function listenRingStatus(deviceId) {
       }
     } else if (status === "stopped") {
       if (stoppedByWebsite[deviceId]) return;
+      // Ignore transient "stopped" written by Android forceStop() right before "ringing"
+      if (deviceState[deviceId] === "sending") return;
+
       deviceState[deviceId] = "idle"; clearAllTimers(deviceId);
       if (stopBtn) stopBtn.disabled = true;
       if (ringBtn) { ringBtn.disabled = false; ringBtn.textContent = "🔔 Ring"; }
