@@ -513,6 +513,11 @@ const deviceState = {};
 const timers = {};
 let knownDevicesKey = "";
 
+// NEW: track last status fired per device so we don't re-fire sounds/UI updates
+// when the same status is re-observed on every `value` event, and so we don't
+// flash a stale "Stopped by device" on the very first sighting of a device.
+const lastFiredStatus = {};
+
 let audioCtx = null;
 function getAudioCtx() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === "suspended") audioCtx.resume(); return audioCtx; }
 function playTone(freq, duration, type, volume) {
@@ -565,8 +570,20 @@ function extractStatus(raw) {
   return null;
 }
 
+// UPDATED: per-device status handling.
+// - Guards against re-firing when status hasn't changed (lastFiredStatus).
+// - On the very first sighting of a device, skip "stopped" (it's leftover state
+//   from before the page opened — flashing "Stopped by device" + sound on every
+//   page load was noisy).
 function handleRingStatus(deviceId, roomStatus) {
   if (!roomStatus) return;
+
+  const isFirstSight = !(deviceId in lastFiredStatus);
+  const isDuplicate  = lastFiredStatus[deviceId] === roomStatus;
+  lastFiredStatus[deviceId] = roomStatus;
+
+  if (isDuplicate) return;
+  if (isFirstSight && roomStatus === "stopped") return;
 
   const ringBtn = document.getElementById("ring-" + deviceId);
   const stopBtn = document.getElementById("stop-" + deviceId);
@@ -621,7 +638,7 @@ function loadDevices() {
   listEl.innerHTML = '<div class="spinner">Loading...</div>';
   db.ref("rooms/" + ROOM).on("value", snap => {
     const items = [];
-    const statuses = [];
+    const statusMap = {};   // deviceId -> status   (per-device, NOT merged)
 
     if (snap.exists()) {
       snap.forEach(child => {
@@ -632,17 +649,11 @@ function loadDevices() {
 
         const rawStatus = child.child("ringStatus").val();
         const st = extractStatus(rawStatus);
-        if (st) statuses.push(st);
+        if (st) statusMap[key] = st;
 
         if (oneSignalId) items.push({ deviceId: key, name, oneSignalId });
       });
     }
-
-    // Priority: ringing > stopped > online
-    let roomStatus = null;
-    if (statuses.includes("ringing")) roomStatus = "ringing";
-    else if (statuses.includes("stopped")) roomStatus = "stopped";
-    else if (statuses.includes("online")) roomStatus = "online";
 
     items.sort((a,b) => a.deviceId.localeCompare(b.deviceId));
     const newKey = JSON.stringify(items);
@@ -670,9 +681,10 @@ function loadDevices() {
       }
     }
 
-    if (roomStatus) {
-      items.forEach(({deviceId}) => handleRingStatus(deviceId, roomStatus));
-    }
+    // Apply each device's OWN status (not merged across the room).
+    Object.keys(statusMap).forEach(deviceId => {
+      handleRingStatus(deviceId, statusMap[deviceId]);
+    });
   });
 }
 
